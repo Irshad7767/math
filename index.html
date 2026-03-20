@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MathGenie - Urdu & English Math Paper Generator</title>
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap"
+        rel="stylesheet">
+
+    <!-- MathJax for Math Rendering -->
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']],
+                processEscapes: true
+            },
+            options: {
+                enableMenu: false
+            }
+        };
+    </script>
+
+    <!-- Tesseract.js for OCR -->
+    <script src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'></script>
+
+    <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+    <header>
+        <div class="logo">MathGenie</div>
+        <nav style="display: flex; gap: 1rem; align-items: center;">
+            <button class="btn" id="lang-toggle" onclick="toggleLanguage()">اردو / English</button>
+            <button class="btn" onclick="toggleDarkMode()">🌓</button>
+        </nav>
+    </header>
+
+    <main class="container">
+        <section id="hero" style="text-align: center; margin-bottom: 3rem;">
+            <h1 id="main-title">Modern Math Paper Generator</h1>
+            <p id="main-subtitle">Create MCQs, Short & Long questions in Urdu & English.</p>
+        </section>
+
+        <!-- OCR Section -->
+        <section class="card">
+            <h2 id="ocr-title">OCR: Extract Math from Image</h2>
+            <div class="ocr-container" id="drop-zone">
+                <p id="ocr-instruction">Drag & drop image or click to upload</p>
+                <input type="file" id="file-input" hidden accept="image/*">
+                <button class="btn btn-primary" onclick="document.getElementById('file-input').click()">Upload
+                    Image</button>
+                <div id="ocr-status" style="margin-top: 1rem; font-weight: 600;"></div>
+            </div>
+
+            <!-- Hidden Canvas for Preprocessing -->
+            <canvas id="preprocess-canvas" style="display:none;"></canvas>
+
+            <div id="ocr-result-container" style="display:none; margin-top: 1rem;">
+                <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap;">
+                    <label>Preprocessing:</label>
+                    <button class="btn btn-primary" onclick="processImageWithMode('sharp')">Sharp</button>
+                    <button class="btn btn-primary" onclick="processImageWithMode('contrast')">High Contrast</button>
+                    <button class="btn btn-primary" onclick="processImageWithMode('invert')">Invert</button>
+                    <button class="btn btn-primary" onclick="processImageWithMode('none')">None</button>
+                </div>
+
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                    <strong>Extracted Text (Editable):</strong>
+                    <div style="display: flex; gap: 0.5rem;">
+                        <button class="btn" onclick="smartParse()">Smart Parse (MCQs)</button>
+                        <button class="btn" onclick="manualParse()">Add as Single Q</button>
+                        <button class="btn btn-primary" onclick="directExportToWord()">Convert to Word</button>
+                    </div>
+                </div>
+                <textarea id="ocr-raw-text"
+                    style="width:100%; height:200px; font-family: monospace; font-size: 14px;"></textarea>
+                <p style="font-size: 0.8rem; color: #666; margin-top: 0.5rem;">Tip: Clean up the text above before
+                    parsing for best results.</p>
+            </div>
+        </section>
+
+        <!-- Editor Section -->
+        <section class="card" style="margin-top: 2rem;">
+            <h2>Math Editor & MCQ Builder</h2>
+            <div class="editor-pane" style="height: auto; min-height: 300px;">
+                <div id="editor-left">
+                    <textarea id="math-input" placeholder="Type LaTeX or Question text here..."></textarea>
+
+                    <div id="mcq-builder"
+                        style="margin-top: 1rem; padding: 1rem; background: rgba(0,0,0,0.02); border-radius: 8px;">
+                        <h4 style="margin-bottom: 0.5rem;">MCQ Options (Optional)</h4>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
+                            <input type="text" id="opt-a" placeholder="Option A" class="mcq-input">
+                            <input type="text" id="opt-b" placeholder="Option B" class="mcq-input">
+                            <input type="text" id="opt-c" placeholder="Option C" class="mcq-input">
+                            <input type="text" id="opt-d" placeholder="Option D" class="mcq-input">
+                        </div>
+                        <input type="text" id="opt-ans" placeholder="Correct Answer (e.g. Option A)"
+                            style="width: 100%; margin-top: 0.5rem;" class="mcq-input">
+                    </div>
+                </div>
+                <div id="math-output-container"
+                    style="display: flex; flex-direction: column; gap: 0.5rem; height: 100%;">
+                    <div id="math-output"></div>
+                    <div id="mathml-preview-container"
+                        style="margin-top: 1rem; padding: 1rem; background: #f1f5f9; border-radius: 8px; border: 1px solid #cbd5e1; display: none;">
+                        <div
+                            style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                            <strong>MathML Code:</strong>
+                            <button class="btn" style="padding: 0.3rem 0.6rem; font-size: 0.8rem;"
+                                onclick="copyMathML()">Copy MathML</button>
+                        </div>
+                        <pre id="mathml-output"
+                            style="white-space: pre-wrap; font-size: 0.8rem; height: 100px; overflow-y: auto; color: #334155;"></pre>
+                    </div>
+                    <button class="btn btn-primary" style="margin-top: auto;" onclick="toggleMathML()">View MathML
+                        Code</button>
+                </div>
+            </div>
+            <div style="margin-top: 1rem; display: flex; gap: 1rem; flex-wrap: wrap;">
+                <button class="btn btn-primary" onclick="addQuestion('mcq')">Add Premium MCQ</button>
+                <button class="btn btn-primary" onclick="addQuestion('short')">Add Short Q</button>
+                <button class="btn btn-primary" onclick="addQuestion('long')">Add Long Q</button>
+                <button class="btn" onclick="clearEditor()">Clear Editor</button>
+            </div>
+        </section>
+
+        <!-- Paper Preview -->
+        <section id="paper-section" class="card" style="margin-top: 2rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                <h2>Paper Preview</h2>
+                <div style="display: flex; gap: 0.5rem;">
+                    <button class="btn" onclick="exportToWord()">Download as Word (.docx)</button>
+                    <button class="btn btn-primary" onclick="printPaper()">Download / Print PDF</button>
+                </div>
+            </div>
+            <div id="paper-content"
+                style="background: white; color: black; padding: 2rem; min-height: 500px; border: 1px solid #ccc;">
+                <div id="paper-header" style="text-align: center; margin-bottom: 2rem; border-bottom: 2px solid #000;">
+                    <h1 contenteditable="true">School/College Name</h1>
+                    <h3 contenteditable="true">Math Examination - Class 10</h3>
+                </div>
+                <div id="questions-list">
+                    <!-- Questions will be injected here -->
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Export Libraries -->
+    <script src="https://unpkg.com/docx@8.2.2/build/index.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    <script src="app.js"></script>
+</body>
+
+</html>
